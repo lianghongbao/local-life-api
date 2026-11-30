@@ -53,6 +53,8 @@ type postRow struct {
 	AreaName   string         `db:"area_name"`
 	StreetName string         `db:"street_name"`
 	CityAdcode string         `db:"city_adcode"`
+	// CommentCount 评论数冗余列,与 post_detail / post_list 读同一列,保证各接口口径一致
+	CommentCount uint64 `db:"comment_count"`
 }
 
 // myPostsCacheTTL "我的发布" 列表缓存时间
@@ -146,7 +148,8 @@ func (l *MyPostsLogic) MyPosts(req *types.PageRequest) (resp *types.PostListResp
 			p.status,
 			p.view_count,
 			DATE_FORMAT(p.created_at, '%Y-%m-%d %H:%i:%s') AS created_at,
-			p.area_adcode, p.area_name, p.street_name, p.city_adcode
+			p.area_adcode, p.area_name, p.street_name, p.city_adcode,
+			p.comment_count
 		FROM post_info p
 		LEFT JOIN user u ON u.id = p.user_id
 		WHERE p.user_id = ?
@@ -180,10 +183,11 @@ func (l *MyPostsLogic) MyPosts(req *types.PageRequest) (resp *types.PostListResp
 			Status:     int(r.Status),
 			ViewCount:  int(r.ViewCount),
 			CreatedAt:  r.CreatedAt,
-			AreaAdcode: r.AreaAdcode,
-			AreaName:   r.AreaName,
-			StreetName: r.StreetName,
-			CityAdcode: r.CityAdcode,
+			AreaAdcode:   r.AreaAdcode,
+			AreaName:     r.AreaName,
+			StreetName:   r.StreetName,
+			CityAdcode:   r.CityAdcode,
+			CommentCount: int(r.CommentCount),
 		}
 	}
 

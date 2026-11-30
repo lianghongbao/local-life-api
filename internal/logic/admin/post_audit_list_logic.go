@@ -48,7 +48,8 @@ func buildPostAuditListSQL() string {
 			COALESCE(p.area_name, '')    AS area_name,
 			COALESCE(p.street_name, '')  AS street_name,
 			COALESCE(p.city_adcode, '')  AS city_adcode,
-			COALESCE(p.city_name, '')    AS city_name
+			COALESCE(p.city_name, '')    AS city_name,
+			p.comment_count
 		FROM post_info p
 		LEFT JOIN user u ON u.id = p.user_id
 		ORDER BY (p.status = 1) DESC, p.created_at DESC
@@ -109,6 +110,8 @@ func (l *PostAuditListLogic) PostAuditList(req *types.PageRequest) (resp *types.
 		StreetName   string  `db:"street_name"`
 		CityAdcode   string  `db:"city_adcode"`
 		CityName     string  `db:"city_name"`
+		// CommentCount 评论数冗余列,与 C 端列表/详情读同一列,保证各接口口径一致
+		CommentCount uint64 `db:"comment_count"`
 	}
 
 	var rows []postRow
@@ -150,6 +153,7 @@ func (l *PostAuditListLogic) PostAuditList(req *types.PageRequest) (resp *types.
 			StreetName:   r.StreetName,
 			CityAdcode:   r.CityAdcode,
 			CityName:     r.CityName,
+			CommentCount: int(r.CommentCount),
 		}
 	}
 

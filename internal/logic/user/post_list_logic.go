@@ -26,6 +26,8 @@ type PostListLogic struct {
 //   字段数 = SELECT 列数。go-zero sqlx 默认 strict mode,字段数 > 列数会报 ErrNotMatchDestination
 //   ("not matching destination to scan") — 详见 TestPostListRow_字段数匹配SELECT。
 //   view_count 不在此 SELECT 中(改读 Redis incr),所以这里没有 ViewCount 字段。
+//   comment_count 在此 SELECT 中(读 DB 冗余列,与 post_detail / home_feed 同源),
+//   否则列表里的评论数恒为 0,与详情页对不上。
 //   把区划四字段(area_adcode / area_name / street_name / city_adcode)也透出,
 //   C 端后续可能拿 adcode 做精确区过滤或展示"附近/同城"区名。
 //   SearchScore 是搜索相关度分(仅搜索模式下 SELECT 才带上该列),非搜索模式为 0。
@@ -50,7 +52,9 @@ type postListRow struct {
 	AreaName   string         `db:"area_name"`
 	StreetName string         `db:"street_name"`
 	CityAdcode string         `db:"city_adcode"`
-	SearchScore float64       `db:"search_score"`
+	// CommentCount 评论数冗余列,与 post_detail / home_feed 读同一列,保证三个接口口径一致
+	CommentCount uint64  `db:"comment_count"`
+	SearchScore  float64 `db:"search_score"`
 }
 
 func NewPostListLogic(ctx context.Context, svcCtx *svc.ServiceContext) *PostListLogic {
@@ -192,7 +196,8 @@ func (l *PostListLogic) PostList(req *types.PostListRequest) (resp *types.PostLi
 			p.area, p.latitude, p.longitude, p.contact,
 			p.status,
 			DATE_FORMAT(p.created_at, '%Y-%m-%d %H:%i:%s') AS created_at,
-			p.area_adcode, p.area_name, p.street_name, p.city_adcode
+			p.area_adcode, p.area_name, p.street_name, p.city_adcode,
+			p.comment_count
 	`
 	listArgs := []any{}
 	if searching {
@@ -260,10 +265,11 @@ func (l *PostListLogic) PostList(req *types.PostListRequest) (resp *types.PostLi
 			Status:     int(r.Status),
 			ViewCount:  viewCount,
 			CreatedAt:  r.CreatedAt,
-			AreaAdcode: r.AreaAdcode,
-			AreaName:   r.AreaName,
-			StreetName: r.StreetName,
-			CityAdcode: r.CityAdcode,
+			AreaAdcode:   r.AreaAdcode,
+			AreaName:     r.AreaName,
+			StreetName:   r.StreetName,
+			CityAdcode:   r.CityAdcode,
+			CommentCount: int(r.CommentCount),
 		}
 	}
 
